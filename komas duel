@@ -1,0 +1,234 @@
+--// KOMA HUB - DEVELOPER EDITION
+--// LocalScript
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+
+local Player = Players.LocalPlayer
+local Character = Player.Character or Player.CharacterAdded:Wait()
+
+----------------------------------------------------
+-- CONFIG
+----------------------------------------------------
+
+local Config = {
+
+    Sprint = false,
+    SprintSpeed = 24,
+
+    Dash = false,
+    DashForce = 60,
+
+    GravityValue = workspace.Gravity,
+
+    GalaxyMode = false,
+    Brightness = 2,
+
+    Optimizer = false,
+
+    AntiRagdoll = true,
+
+    PlotCenter = Vector3.new(0,0,0),
+    PlotRadius = 200,
+
+    Keybinds = {
+        Sprint = Enum.KeyCode.V,
+        Dash = Enum.KeyCode.X,
+        Galaxy = Enum.KeyCode.N,
+        Optimizer = Enum.KeyCode.Q
+    }
+}
+
+----------------------------------------------------
+-- UI SETUP
+----------------------------------------------------
+
+local UI_BG = Color3.new(0.05,0.05,0.05)
+local UI_ACCENT = Color3.fromRGB(140,50,255)
+
+local gui = Instance.new("ScreenGui", Player.PlayerGui)
+gui.Name = "KomaHubDev"
+
+local main = Instance.new("Frame", gui)
+main.Size = UDim2.new(0,520,0,650)
+main.Position = UDim2.new(0.5,-260,0.5,-325)
+main.BackgroundColor3 = UI_BG
+main.BorderSizePixel = 0
+main.Active = true
+main.Draggable = true
+
+local stroke = Instance.new("UIStroke", main)
+stroke.Color = UI_ACCENT
+stroke.Thickness = 2
+
+Instance.new("UICorner", main).CornerRadius = UDim.new(0,12)
+
+local title = Instance.new("TextLabel", main)
+title.Size = UDim2.new(1,0,0,40)
+title.BackgroundTransparency = 1
+title.Text = "KOMA HUB - DEV"
+title.TextColor3 = UI_ACCENT
+title.Font = Enum.Font.GothamBlack
+title.TextSize = 26
+
+local scroll = Instance.new("ScrollingFrame", main)
+scroll.Position = UDim2.new(0,0,0,45)
+scroll.Size = UDim2.new(1,0,1,-45)
+scroll.CanvasSize = UDim2.new(0,0,0,1000)
+scroll.ScrollBarImageColor3 = UI_ACCENT
+scroll.BackgroundTransparency = 1
+
+local layout = Instance.new("UIListLayout", scroll)
+layout.Padding = UDim.new(0,8)
+
+----------------------------------------------------
+-- UI COMPONENTS
+----------------------------------------------------
+
+local function createToggle(text, callback)
+    local frame = Instance.new("Frame", scroll)
+    frame.Size = UDim2.new(1,-20,0,40)
+    frame.BackgroundTransparency = 1
+
+    local label = Instance.new("TextLabel", frame)
+    label.Size = UDim2.new(0.6,0,1,0)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Color3.new(1,1,1)
+    label.Font = Enum.Font.Gotham
+    label.TextSize = 15
+    label.TextXAlignment = Enum.TextXAlignment.Left
+
+    local btn = Instance.new("TextButton", frame)
+    btn.Size = UDim2.new(0,80,0,28)
+    btn.Position = UDim2.new(1,-90,0.5,-14)
+    btn.Text = "OFF"
+    btn.BackgroundColor3 = Color3.fromRGB(60,60,60)
+    btn.TextColor3 = Color3.new(1,1,1)
+
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0,8)
+
+    btn.MouseButton1Click:Connect(function()
+        local state = btn.Text == "OFF"
+        btn.Text = state and "ON" or "OFF"
+        btn.BackgroundColor3 = state and UI_ACCENT or Color3.fromRGB(60,60,60)
+        callback(state)
+    end)
+end
+
+local function createSlider(text, min, max, default, callback)
+    local frame = Instance.new("Frame", scroll)
+    frame.Size = UDim2.new(1,-20,0,60)
+    frame.BackgroundTransparency = 1
+
+    local label = Instance.new("TextLabel", frame)
+    label.Size = UDim2.new(1,0,0,20)
+    label.BackgroundTransparency = 1
+    label.Text = text..": "..default
+    label.TextColor3 = Color3.new(1,1,1)
+    label.Font = Enum.Font.Gotham
+    label.TextSize = 14
+    label.TextXAlignment = Enum.TextXAlignment.Left
+
+    local bar = Instance.new("Frame", frame)
+    bar.Size = UDim2.new(1,0,0,6)
+    bar.Position = UDim2.new(0,0,0,35)
+    bar.BackgroundColor3 = Color3.fromRGB(70,70,70)
+
+    local fill = Instance.new("Frame", bar)
+    fill.Size = UDim2.new((default-min)/(max-min),0,1,0)
+    fill.BackgroundColor3 = UI_ACCENT
+
+    bar.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            local percent = math.clamp((input.Position.X - bar.AbsolutePosition.X)/bar.AbsoluteSize.X,0,1)
+            local value = math.floor(min + (max-min)*percent)
+            fill.Size = UDim2.new(percent,0,1,0)
+            label.Text = text..": "..value
+            callback(value)
+        end
+    end)
+end
+
+----------------------------------------------------
+-- FEATURES
+----------------------------------------------------
+
+createToggle("Sprint", function(v) Config.Sprint = v end)
+createSlider("Sprint Speed",16,40,Config.SprintSpeed,function(v) Config.SprintSpeed=v end)
+
+createToggle("Dash", function(v) Config.Dash=v end)
+createSlider("Dash Force",30,120,Config.DashForce,function(v) Config.DashForce=v end)
+
+createSlider("Gravity",50,300,workspace.Gravity,function(v)
+    Config.GravityValue = v
+    workspace.Gravity = v
+end)
+
+createToggle("Galaxy Mode", function(v)
+    Config.GalaxyMode = v
+    if v then
+        Lighting.Brightness = 3
+        Lighting.Ambient = Color3.fromRGB(40,0,60)
+    else
+        Lighting.Brightness = 2
+        Lighting.Ambient = Color3.fromRGB(127,127,127)
+    end
+end)
+
+createSlider("Brightness",0,5,2,function(v)
+    Config.Brightness = v
+    Lighting.Brightness = v
+end)
+
+createToggle("Optimizer", function(v) Config.Optimizer=v end)
+createToggle("Anti Ragdoll", function(v) Config.AntiRagdoll=v end)
+
+----------------------------------------------------
+-- LOGIC LOOP
+----------------------------------------------------
+
+RunService.Heartbeat:Connect(function()
+    pcall(function()
+
+        local char = Player.Character
+        if not char then return end
+
+        local humanoid = char:FindFirstChildOfClass("Humanoid")
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if not humanoid or not hrp then return end
+
+        -- Sprint
+        humanoid.WalkSpeed = Config.Sprint and Config.SprintSpeed or 16
+
+        -- Dash
+        if Config.Dash then
+            hrp.AssemblyLinearVelocity = hrp.CFrame.LookVector * Config.DashForce
+        end
+
+        -- Plot Boundary
+        if (hrp.Position - Config.PlotCenter).Magnitude > Config.PlotRadius then
+            Config.Sprint = false
+        end
+
+        -- Anti Ragdoll
+        if Config.AntiRagdoll then
+            local state = humanoid:GetState()
+            if state == Enum.HumanoidStateType.Ragdoll or state == Enum.HumanoidStateType.FallingDown then
+                humanoid:ChangeState(Enum.HumanoidStateType.Running)
+            end
+        end
+
+        -- Optimizer
+        if Config.Optimizer then
+            for _,v in pairs(workspace:GetDescendants()) do
+                if v:IsA("ParticleEmitter") or v:IsA("Trail") then
+                    v.Enabled = false
+                end
+            end
+        end
+
+    end)
+end)
